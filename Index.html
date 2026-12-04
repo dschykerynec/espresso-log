@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b1512">
+  <title>Log espresso</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { font-family: system-ui, sans-serif; background: #1b1512; color: #f3ebe3;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; box-sizing: border-box; text-align: center; }
+    #mic { width: 180px; height: 180px; border-radius: 50%; border: 0; background: #c8874a;
+      color: #1b1512; font-size: 64px; box-shadow: 0 0 0 0 rgba(200,135,74,.6); }
+    #mic.listening { background: #e0563b; animation: pulse 1.2s infinite; }
+    #mic:disabled { opacity: .5; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 28px rgba(224,86,59,0); } 100% { box-shadow: 0 0 0 0 rgba(224,86,59,0); } }
+    #status { margin-top: 28px; font-size: 20px; min-height: 1.5em; }
+    #heard { margin-top: 12px; color: #a8968a; font-size: 16px; max-width: 32em; }
+  </style>
+</head>
+<body>
+  <button id="mic" aria-label="Talk">🎙</button>
+  <div id="status">Tap and describe the shot</div>
+  <div id="heard"></div>
+
+  <script>
+    // Your web app link. The token is NOT stored here: it comes from the part of the
+    // home-screen link after "#", which never leaves your phone.
+    const EXEC_URL = 'https://script.google.com/macros/s/AKfycbx8we29VtCYYt8W1TPIlFu7QcylxIklQ0NJnrLURUuFhl22de4A_wEJXeZGxPtOtVYJ/exec';
+    const SILENCE_MS = 2500; // stop listening after this long without new words
+
+    const token = new URLSearchParams(location.hash.slice(1)).get('token');
+    const $ = (id) => document.getElementById(id);
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    let rec = null, finalText = '', silenceTimer = null, sending = false;
+
+    function setStatus(msg) { $('status').textContent = msg; }
+
+    if (!token) setStatus('Missing token: open this page with #token=… at the end of the link.');
+    else if (!Recognition) setStatus('This browser has no speech input. Use Chrome on Android.');
+
+    function start() {
+      if (!token || !Recognition || rec || sending) return;
+      finalText = '';
+      $('heard').textContent = '';
+      rec = new Recognition();
+      rec.lang = 'en-US';
+      rec.continuous = true;      // keep listening through short pauses
+      rec.interimResults = true;  // show words as they come
+
+      rec.onstart = () => { $('mic').classList.add('listening'); setStatus('Listening…'); armSilence(); };
+      rec.onresult = (e) => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' ';
+          else interim += e.results[i][0].transcript;
+        }
+        $('heard').textContent = (finalText + interim).trim();
+        armSilence();
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed') setStatus('Microphone blocked: allow it for this page in Chrome.');
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') setStatus('Speech error: ' + e.error);
+      };
+      rec.onend = () => {
+        clearTimeout(silenceTimer);
+        $('mic').classList.remove('listening');
+        rec = null;
+        const text = (finalText || $('heard').textContent).trim();
+        if (text) send(text);
+        else if ($('status').textContent === 'Listening…') setStatus('Didn\'t catch anything. Tap to try again.');
+      };
+      try { rec.start(); } catch (err) { rec = null; setStatus('Tap to talk'); }
+    }
+
+    function armSilence() {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => rec && rec.stop(), SILENCE_MS);
+    }
+
+    async function send(text) {
+      sending = true;
+      $('mic').disabled = true;
+      setStatus('Saving…');
+      try {
+        const url = EXEC_URL + '?token=' + encodeURIComponent(token) + '&text=' + encodeURIComponent(text);
+        const res = await fetch(url);
+        const msg = await res.text();
+        setStatus(msg.length < 300 ? msg : 'Unexpected reply. Check the deployment is shared with "Anyone".');
+        if (msg.startsWith('Saved') && navigator.vibrate) navigator.vibrate(80);
+      } catch (err) {
+        setStatus('Could not reach the logger. Your words: copy them before leaving.');
+      }
+      sending = false;
+      $('mic').disabled = false;
+    }
+
+    // Tap while listening = done talking; tap otherwise = start.
+    $('mic').onclick = () => (rec ? rec.stop() : start());
+
+    // Try to start listening as soon as the page opens; if Chrome wants a tap first, the button is there.
+    start();
+  </script>
+</body>
+</html>
