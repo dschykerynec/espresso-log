@@ -42,7 +42,9 @@
       <div><div class="label">Yield</div><div class="value" id="yield"></div></div>
       <div><div class="label">Time</div><div class="value" id="time"></div></div>
       <div><div class="label">Temp</div><div class="value" id="temp"></div></div>
-      <div class="wide"><div class="label">Grind</div><div class="value" id="grind"></div></div>
+      <div><div class="label">Grind</div><div class="value" id="grind"></div></div>
+      <div><div class="label">Rating</div><div class="value" id="rating"></div></div>
+      <div class="wide"><div class="label">Basket</div><div class="value" id="basket"></div></div>
       <div class="wide"><div class="label">Notes</div><div class="value notes" id="notes"></div></div>
     </div>
   </div>
@@ -75,6 +77,8 @@
         $('time').textContent = show(s.time_s, ' s');
         $('temp').textContent = show(s.temp, ' °' + s.temp_unit);
         $('grind').textContent = show(s.grind);
+        $('rating').textContent = show(s.rating, '/10');
+        $('basket').textContent = show(s.basket);
         $('notes').textContent = show(s.notes);
         $('status').textContent = query ? 'Most recent match for "' + query + '"' : 'Most recent shot';
         $('card').hidden = false;
