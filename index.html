@@ -17,12 +17,14 @@
     @keyframes pulse { 70% { box-shadow: 0 0 0 28px rgba(224,86,59,0); } 100% { box-shadow: 0 0 0 0 rgba(224,86,59,0); } }
     #status { margin-top: 28px; font-size: 20px; min-height: 1.5em; }
     #heard { margin-top: 12px; color: #a8968a; font-size: 16px; max-width: 32em; }
+    #lastLink { position: fixed; bottom: 24px; left: 0; right: 0; color: #c8874a; font-size: 17px; }
   </style>
 </head>
 <body>
   <button id="mic" aria-label="Talk">🎙</button>
   <div id="status">Tap and describe the shot</div>
   <div id="heard"></div>
+  <a id="lastLink" href="last.html">Last shot →</a>
 
   <script>
     // Your web app link. The token is NOT stored here: it comes from the part of the
@@ -37,6 +39,7 @@
     let rec = null, finalText = '', silenceTimer = null, sending = false;
 
     function setStatus(msg) { $('status').textContent = msg; }
+    $('lastLink').href = 'last.html' + location.hash; // carry the token over
 
     if (!token) setStatus('Missing token: open this page with #token=… at the end of the link.');
     else if (!Recognition) setStatus('This browser has no speech input. Use Chrome on Android.');
