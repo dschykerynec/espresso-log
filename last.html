@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b1512">
+  <title>Last shot</title>
+  <style>
+    body { margin: 0; padding: 20px; font-family: system-ui, sans-serif; background: #1b1512; color: #f3ebe3; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; font-size: 17px; padding: 12px; border-radius: 12px;
+      border: 1px solid #5a463a; background: #2a211c; color: inherit; }
+    button { font-size: 17px; padding: 12px 16px; border: 0; border-radius: 12px; background: #c8874a;
+      color: #1b1512; font-weight: 600; }
+    #clear { background: transparent; color: #a8968a; padding: 12px 4px; }
+    #status { margin: 16px 0 0; color: #a8968a; min-height: 1.4em; }
+    .card { margin-top: 8px; padding: 20px; border-radius: 16px; background: #2a211c; }
+    h1 { font-size: 24px; margin: 0 0 4px; line-height: 1.2; }
+    .sub { color: #a8968a; margin: 0 0 18px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+    .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #a8968a; }
+    .value { font-size: 22px; font-weight: 600; margin-top: 2px; }
+    .value small { font-size: 15px; font-weight: 400; color: #d9cbbf; }
+    .wide { grid-column: 1 / -1; }
+    .notes { font-size: 17px; font-weight: 400; line-height: 1.4; white-space: pre-wrap; }
+    nav { margin-top: 24px; text-align: center; }
+    nav a { color: #c8874a; }
+  </style>
+</head>
+<body>
+  <form id="search">
+    <input id="q" type="search" placeholder="Search a bean (optional)" autocomplete="off">
+    <button type="submit">Find</button>
+    <button type="button" id="clear" hidden>Clear</button>
+  </form>
+  <p id="status">Loading…</p>
+  <div class="card" id="card" hidden>
+    <h1 id="bean"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="grid">
+      <div><div class="label">Dose</div><div class="value" id="dose"></div></div>
+      <div><div class="label">Yield</div><div class="value" id="yield"></div></div>
+      <div><div class="label">Time</div><div class="value" id="time"></div></div>
+      <div><div class="label">Temp</div><div class="value" id="temp"></div></div>
+      <div class="wide"><div class="label">Grind</div><div class="value" id="grind"></div></div>
+      <div class="wide"><div class="label">Notes</div><div class="value notes" id="notes"></div></div>
+    </div>
+  </div>
+  <nav><a id="logLink" href="./">🎙 Log a shot</a></nav>
+
+  <script>
+    // Same link and token setup as the mic page: the token comes from the part after "#".
+    const EXEC_URL = 'https://script.google.com/macros/s/AKfycbx8we29VtCYYt8W1TPIlFu7QcylxIklQ0NJnrLURUuFhl22de4A_wEJXeZGxPtOtVYJ/exec';
+    const token = new URLSearchParams(location.hash.slice(1)).get('token');
+    const $ = (id) => document.getElementById(id);
+    $('logLink').href = './' + location.hash;
+
+    const show = (v, unit) => (v === '' || v === null || v === undefined ? '—' : v + (unit || ''));
+
+    async function load(query) {
+      $('status').textContent = query ? 'Searching…' : 'Loading…';
+      $('clear').hidden = !query;
+      try {
+        let url = EXEC_URL + '?last=1&token=' + encodeURIComponent(token);
+        if (query) url += '&q=' + encodeURIComponent(query);
+        const res = await fetch(url);
+        const data = JSON.parse(await res.text());
+        if (!data.found) { $('card').hidden = true; $('status').textContent = data.message; return; }
+        const s = data.shot;
+        $('bean').textContent = s.bean || 'Unnamed bean';
+        $('sub').textContent = [s.roaster, s.logged].filter(Boolean).join(' · ');
+        $('dose').textContent = show(s.dose_g, ' g');
+        $('yield').textContent = show(s.yield_g, ' g');
+        if (s.ratio) { const r = document.createElement('small'); r.textContent = '  ' + s.ratio; $('yield').appendChild(r); }
+        $('time').textContent = show(s.time_s, ' s');
+        $('temp').textContent = show(s.temp, ' °' + s.temp_unit);
+        $('grind').textContent = show(s.grind);
+        $('notes').textContent = show(s.notes);
+        $('status').textContent = query ? 'Most recent match for "' + query + '"' : 'Most recent shot';
+        $('card').hidden = false;
+      } catch (err) {
+        $('card').hidden = true;
+        $('status').textContent = 'Could not reach the log. Check your connection and try again.';
+      }
+    }
+
+    $('search').onsubmit = (e) => { e.preventDefault(); $('q').blur(); load($('q').value.trim()); };
+    $('clear').onclick = () => { $('q').value = ''; load(''); };
+
+    if (!token) $('status').textContent = 'Missing token: open this page with #token=… at the end of the link.';
+    else load('');
+  </script>
+</body>
+</html>
